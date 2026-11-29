@@ -46,7 +46,7 @@ st.caption(
 
 # ---------------------------------
 # 1. 참고 연구 데이터
-# ---------------------------------
+ ---------------------------------
 
 reference = pd.DataFrame({
     "호칭강도": [24, 27, 30, 35, 40, 45],
@@ -63,9 +63,9 @@ water_ranges = {
     210: (175, 185)
 }
 
-# ---------------------------------
-# 2. 설계 조건
-# ---------------------------------
+ ---------------------------------
+ 2. 설계 조건
+ ---------------------------------
 
 st.sidebar.header("설계 조건")
 
@@ -159,9 +159,9 @@ wb = min(base_wb, durability)
 
 water = float(np.mean(water_ranges[slump]))
 
-# ---------------------------------
-# 3. 재료 단가 및 배합 계산
-# ---------------------------------
+ ---------------------------------
+ 3. 재료 단가 및 배합 계산
+ ---------------------------------
 
 materials = [
     "시멘트", "고로슬래그", "플라이애시",
@@ -195,7 +195,7 @@ def calculate_mix(w, r):
     cement = binder - slag - fly
     admixture = binder * 0.008
 
-    # 교육용 재료 밀도 가정 (kg/m³)
+     교육용 재료 밀도 가정 (kg/m³)
     used_volume = (
         cement / 3150
         + slag / 2900
@@ -238,9 +238,9 @@ if mix is None:
 
 base_cost = float(mix["재료비 (원/m³)"].sum())
 
-# ---------------------------------
-# 4. 실제 엑셀 자동 인식
-# ---------------------------------
+ ---------------------------------
+ 4. 실제 엑셀 자동 인식
+ ---------------------------------
 
 column_map = {
     "공장그룹": "A",
@@ -275,7 +275,7 @@ def load_data(file_bytes, strength_col, slump_col):
         engine="openpyxl"
     )
 
-    # 엑셀 1~5행은 제목, 6행부터 데이터
+     엑셀 1~5행은 제목, 6행부터 데이터
     raw = raw.iloc[5:].copy()
 
     mapping = column_map.copy()
@@ -294,7 +294,7 @@ def load_data(file_bytes, strength_col, slump_col):
 
     df = pd.DataFrame(result)
 
-    # 병합된 공장 식별 번호 채우기
+     병합된 공장 식별 번호 채우기
     df["공장그룹"] = pd.to_numeric(
         df["공장그룹"], errors="coerce"
     ).ffill()
@@ -321,9 +321,9 @@ def load_data(file_bytes, strength_col, slump_col):
 
     return df.reset_index(drop=True)
 
-# ---------------------------------
-# 5. AI 학습 및 공장 그룹 검증
-# ---------------------------------
+ ---------------------------------
+ 5. AI 학습 및 공장 그룹 검증
+ ---------------------------------
 
 def train_model(df, target_name):
     data = df[
@@ -413,109 +413,71 @@ def train_model(df, target_name):
 
     return result, None
 
+ ---------------------------------
+ # ---------------------------------
+# 6. AI 데이터 자동 연결 및 학습
 # ---------------------------------
-# 6. AI 데이터 업로드
-# ---------------------------------
 
-with st.expander("📂 AI 학습 데이터 연결", expanded=True):
+from pathlib import Path
 
-    st.caption(
-        "원본 엑셀의 외부 서버 업로드가 "
-        "허용된 경우에만 사용하세요."
-    )
+@st.cache_data(show_spinner=False)
+def load_auto_data(file_bytes):
+    return load_data(file_bytes, "DF", "CY")
 
-    uploaded = st.file_uploader(
-        "Concrete Mix_취합.xlsx 업로드",
-        type=["xlsx"]
-    )
+@st.cache_resource(show_spinner=False)
+def train_auto_models(file_bytes):
+    data = load_auto_data(file_bytes)
+    results = {}
+    errors = []
 
-    with st.expander("엑셀 열 위치 확인 및 변경"):
-        strength_col = st.text_input(
-            "28일 압축강도 평균 열",
-            "DF"
-        ).strip().upper()
+    for name in ["28일압축강도", "실측슬럼프"]:
+        result, error = train_model(data, name)
 
-        slump_col = st.text_input(
-            "실측 슬럼프 열",
-            "CY"
-        ).strip().upper()
+        if result is not None:
+            results[name] = result
+        else:
+            errors.append(f"{name}: {error}")
 
-        st.caption(
-            "엑셀 원본 사진에서 확인한 기본 위치입니다."
-        )
+    return results, errors
 
-        confirmed = st.checkbox(
-            "시험 결과 열과 공장 그룹 번호를 "
-            "원본 엑셀에서 확인했습니다."
-        )
+df = None
+models = {}
 
-    df = None
+with st.expander("📂 AI 학습 데이터 자동 연결", expanded=True):
 
-    if uploaded is not None:
+    data_path = Path(file).with_name("concrete_data.xlsx")
+
+    if data_path.exists():
         try:
-            df = load_data(
-                uploaded.getvalue(),
-                strength_col,
-                slump_col
-            )
+            file_bytes = data_path.read_bytes()
+            df = load_auto_data(file_bytes)
 
-            st.success(
-                f"데이터 {len(df):,}행 읽기 완료"
-            )
-
-            st.dataframe(
-                df.head(10),
-                hide_index=True
-            )
+            st.success("엑셀 데이터 자동 연결 완료")
 
             a, b, c = st.columns(3)
 
             a.metric("배합 데이터", len(df))
-            b.metric(
-                "압축강도 기록",
-                int(df["28일압축강도"].count())
-            )
-            c.metric(
-                "슬럼프 기록",
-                int(df["실측슬럼프"].count())
-            )
+            b.metric("압축강도 기록", int(df["28일압축강도"].count()))
+            c.metric("슬럼프 기록", int(df["실측슬럼프"].count()))
 
-            st.caption(
-                "위 수치는 읽어온 기록 수이며 "
-                "최종 유효 학습 수와 다를 수 있습니다."
-            )
+            with st.spinner("AI 자동 학습 및 검증 중..."):
+                models, errors = train_auto_models(file_bytes)
 
-            if st.button(
-                "AI 자동 학습 및 검증",
-                disabled=not confirmed
-            ):
-                models = {}
+            for error in errors:
+                st.warning(error)
 
-                with st.spinner("AI 학습 및 검증 중..."):
-                    for name in [
-                        "28일압축강도",
-                        "실측슬럼프"
-                    ]:
-                        result, error = train_model(
-                            df, name
-                        )
+            if len(models) == 2:
+                st.success("AI 자동 학습 및 검증 완료")
 
-                        if result is not None:
-                            models[name] = result
-                            st.success(
-                                name + " 학습 완료"
-                            )
-                        else:
-                            st.warning(
-                                name + ": " + error
-                            )
-
-                st.session_state["models"] = models
+            st.caption("시험 결과 열 및 공장 그룹 식별 체계는 원본 확인이 필요합니다.")
 
         except Exception as e:
-            st.error(f"엑셀 인식 오류: {e}")
+            st.error(f"자동 연결 오류: {e}")
 
-models = st.session_state.get("models", {})
+    else:
+        st.error("concrete_data.xlsx 파일이 없습니다.")
+
+st.session_state["models"] = models
 
 # ---------------------------------
 # 7. AI 배합 예측
