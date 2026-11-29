@@ -392,7 +392,7 @@ with tabs[3]:
 
     graph.index = graph["호칭강도"].astype(str)
 
-    st.bar_chart(graph)
+    st.bar_chart(graph.rename_axis("강도 구분"))
 
     st.subheader("강도별 물-결합재비")
 
