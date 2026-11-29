@@ -424,10 +424,13 @@ with st.expander("📂 AI 학습 데이터 연결", expanded=True):
         "허용된 경우에만 사용하세요."
     )
 
-    uploaded = st.file_uploader(
-        "Concrete Mix_취합.xlsx 업로드",
-        type=["xlsx"]
-    )
+    from pathlib import Path
+
+    data_path = Path(file).with_name("concrete_data.xlsx")
+
+    uploaded = BytesIO(data_path.read_bytes())
+
+    st.success("엑셀 데이터 자동 연결 완료")
 
     with st.expander("엑셀 열 위치 확인 및 변경"):
         strength_col = st.text_input(
