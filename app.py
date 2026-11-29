@@ -566,7 +566,7 @@ models = {}
 
 # GitHub에 저장된 엑셀 자동 탐색
 
-data_path = Path(file).resolve().parent / "concrete_data.xlsx"
+data_path = Path(__file__).resolve().parent / "concrete_data.xlsx"
 
 with st.expander(
     "📂 AI 학습 데이터 자동 연결",
